@@ -11,7 +11,7 @@ A prompt engineering game. Each question shows a target, and the player writes a
 The Worker uses Workers AI through the built-in `AI` binding, so there is no API key to set up. The model is `CLOUDFLARE_MODEL` in `server/wrangler.toml`. Cloudflare retires old models from time to time. If the game says the AI is not available, check the [model list](https://developers.cloudflare.com/workers-ai/models/) and change that line.
 
 ## Deploying
-Pushing to `main` deploys both the page and the Worker. Values in `server/wrangler.toml` replace the variables set in the Cloudflare dashboard.
+Pushing to `main` deploys both the page and the Worker. Pushing any other branch creates a preview of both at `https://<branch>.promptcraft-1th.pages.dev`. Values in `server/wrangler.toml` replace the variables set in the Cloudflare dashboard.
 
 ## Running it locally
 You need Node.js 22 or newer.
