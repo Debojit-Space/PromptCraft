@@ -74,6 +74,8 @@ export default function Application() {
       const data = await response.json();
 
       if (data.error) {
+        // An outage is not the player's fault, so it doesn't count as an attempt
+        if (data.aiUnavailable) setPromptsUsed(prev => prev - 1);
         setGameHistory(prev => [...prev, {
           type: 'error',
           content: `Error: ${data.error}`,

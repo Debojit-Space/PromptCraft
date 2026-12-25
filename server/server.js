@@ -24,8 +24,19 @@ async function runCloudflareAI(env, model, input) {
       body: JSON.stringify(input),
     }
   );
-  const result = await response.json();
-  return result;
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.success) {
+    const detail = result?.errors?.map(e => `${e.code}: ${e.message}`).join("; ") || "no details";
+    throw new Error(`Workers AI returned HTTP ${response.status} for ${model} (${detail})`);
+  }
+
+  // Prefer `choices`, which holds the exact text. `response` can come back parsed
+  // (3.14159 as a number), and older models return only that.
+  const output = result.result?.choices?.[0]?.message?.content ?? result.result?.response;
+  if (output === undefined || output === null) {
+    throw new Error(`Workers AI returned no text for ${model}`);
+  }
+  return typeof output === "object" ? JSON.stringify(output) : String(output);
 }
 
 export default {
@@ -86,26 +97,34 @@ export default {
 
       const systemPrompt = systemInstructions.replace("System instructions (to model):\n\n", "");
       let output;
-      if (env.MODEL_PROVIDER === "cloudflare") {
-        const cfResult = await runCloudflareAI(env, env.CLOUDFLARE_MODEL, {
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: prompt }
-          ],
-        });
-        output = cfResult.result?.response || cfResult.result?.output || JSON.stringify(cfResult);
-      } else {
-        const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY, baseURL: "https://gateway.ai.cloudflare.com/v1/9e20a2d23e8227768214ace8238988ed/promptcraft-ai-gateway/openai" });
-        const completion = await openai.chat.completions.create({
-          model: env.OPENAI_MODEL || "gpt-4o-mini",
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: prompt }
-          ],
-          temperature: 0.1,
-          max_tokens: 200
-        });
-        output = completion.choices[0].message.content.trim();
+      try {
+        if (env.MODEL_PROVIDER === "cloudflare") {
+          output = await runCloudflareAI(env, env.CLOUDFLARE_MODEL, {
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: prompt }
+            ],
+          });
+        } else {
+          const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY, baseURL: "https://gateway.ai.cloudflare.com/v1/9e20a2d23e8227768214ace8238988ed/promptcraft-ai-gateway/openai" });
+          const completion = await openai.chat.completions.create({
+            model: env.OPENAI_MODEL || "gpt-4o-mini",
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: prompt }
+            ],
+            temperature: 0.1,
+            max_tokens: 200
+          });
+          output = completion.choices[0].message.content.trim();
+        }
+      } catch (error) {
+        console.error("AI request failed:", error);
+        return withCors(Response.json({
+          error: "The AI is not available right now",
+          reason: "This is a problem with the game, not your prompt. Please try again later.",
+          aiUnavailable: true
+        }, { status: 502 }));
       }
 
       const validation = validateOutput(output, question.target, Presets.Intermediate);
