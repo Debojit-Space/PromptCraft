@@ -3,20 +3,17 @@ main = "server.js"
 compatibility_date = "2025-08-19"
 
 [vars]
-MODEL_PROVIDER = "cloudflare"
-OPENAI_API_KEY = "your-openai-key-here"
-OPENAI_MODEL = "gpt-4o-mini"
-HF_API_URL = ""
-HF_API_KEY = ""
-CLOUDFLARE_ACCOUNT_ID="9e20a2d23e8227768214ace8238988ed"
-# CLOUDFLARE_API_TOKEN is a secret. Set it with `wrangler secret put CLOUDFLARE_API_TOKEN`,
-# never here: a value in this file replaces the secret on every deploy.
-CLOUDFLARE_MODEL="@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+CLOUDFLARE_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
-# wrangler.toml (wrangler v3.88.0^)
+# Cloudflare's built-in AI connection. It needs no API token.
+[ai]
+binding = "AI"
+
+# Prompts each player can send per minute
+[[ratelimits]]
+name = "PROMPT_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
 [observability.logs]
 enabled = false
-
-
-
-

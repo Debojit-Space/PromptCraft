@@ -1,21 +1,8 @@
 Write-Host "Starting PromptCraft..." -ForegroundColor Green
 Write-Host ""
 
-# Step 1: Setting up environment
-Write-Host "Step 1: Setting up environment..." -ForegroundColor Yellow
-if (-not (Test-Path "server\.env")) {
-    Write-Host "Creating server\.env from template..." -ForegroundColor Cyan
-    Copy-Item "server\env.example" "server\.env"
-    Write-Host ""
-    Write-Host "IMPORTANT: Please edit server\.env and add your API keys!" -ForegroundColor Red
-    Write-Host "- For OpenAI: Get your API key from https://platform.openai.com/api-keys" -ForegroundColor White
-    Write-Host "- For Hugging Face: Get your API key from https://huggingface.co/settings/tokens" -ForegroundColor White
-    Write-Host ""
-    Read-Host "Press Enter to continue..."
-}
-
-# Step 2: Installing dependencies
-Write-Host "Step 2: Installing dependencies..." -ForegroundColor Yellow
+# Step 1: Installing dependencies
+Write-Host "Step 1: Installing dependencies..." -ForegroundColor Yellow
 Write-Host "Installing frontend dependencies..." -ForegroundColor Cyan
 Set-Location frontend
 npm install
@@ -27,7 +14,7 @@ npm install
 Set-Location ..
 
 Write-Host ""
-Write-Host "Step 3: Starting services..." -ForegroundColor Yellow
+Write-Host "Step 2: Starting services..." -ForegroundColor Yellow
 
 # Start backend
 Write-Host "Starting backend server..." -ForegroundColor Cyan
@@ -43,7 +30,7 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\frontend
 
 Write-Host ""
 Write-Host "PromptCraft is starting up!" -ForegroundColor Green
-Write-Host "- Backend: http://localhost:3001" -ForegroundColor White
+Write-Host "- Backend: http://127.0.0.1:8787" -ForegroundColor White
 Write-Host "- Frontend: http://localhost:3000" -ForegroundColor White
 Write-Host ""
 Write-Host "Press Enter to close this window..." -ForegroundColor Yellow

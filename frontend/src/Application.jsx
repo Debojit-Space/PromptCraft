@@ -10,37 +10,49 @@ export default function Application() {
   const [promptsUsed, setPromptsUsed] = useState(0);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [score, setScore] = useState(0);
-  const [cumulativeScore, setCumulativeScore] = useState(0); // total score across questions
+  const [wonScores, setWonScores] = useState({}); // first winning score per question, so replays add nothing
   const [gameWon, setGameWon] = useState(false);
   const [showHints, setShowHints] = useState({ H1: false, H2: false, H3: false });
   const [loading, setLoading] = useState(false);
   const [currentQuestionId, setCurrentQuestionId] = useState(1);
+  const [loadError, setLoadError] = useState(false);
+
+  const cumulativeScore = Object.values(wonScores).reduce((sum, s) => sum + s, 0);
 
   // Load questions on component mount
   useEffect(() => {
+    loadGame();
+  }, []);
+
+  const loadGame = () => {
+    setLoadError(false);
     fetchQuestions();
     fetchCurrentQuestion(1);
-  }, []);
+  };
 
   const fetchQuestions = async () => {
     try {
       const response = await fetch(`${config.baseUrl}/api/questions`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       setQuestions(data.questions);
     } catch (error) {
       console.error('Error fetching questions:', error);
+      setLoadError(true);
     }
   };
 
   const fetchCurrentQuestion = async (id) => {
     try {
       const response = await fetch(`${config.baseUrl}/api/current-question?id=${id}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       setCurrentQuestion(data);
       setCurrentQuestionId(id);
       resetGame();
     } catch (error) {
       console.error('Error fetching question:', error);
+      setLoadError(true);
     }
   };
 
@@ -54,10 +66,9 @@ export default function Application() {
   };
 
   const handleSubmit = async () => {
-    if (!userInput.trim() || !currentQuestion) return;
+    if (!userInput.trim() || !currentQuestion || loading || gameWon) return;
 
     setLoading(true);
-    setPromptsUsed(prev => prev + 1);
 
     try {
       const response = await fetch(`${config.baseUrl}/api/generate`, {
@@ -74,21 +85,22 @@ export default function Application() {
       const data = await response.json();
 
       if (data.error) {
-        // An outage is not the player's fault, so it doesn't count as an attempt
-        if (data.aiUnavailable) setPromptsUsed(prev => prev - 1);
+        // The AI never answered, so this costs no attempt and the prompt stays in the box
         setGameHistory(prev => [...prev, {
           type: 'error',
           content: `Error: ${data.error}`,
           details: data.reason
         }]);
       } else {
+        setPromptsUsed(prev => prev + 1);
+        setUserInput('');
+
         const validation = data.validation;
         const isCorrect = validation.pass;
 
         if (isCorrect) {
           setGameWon(true);
-          // we just called setPromptsUsed(prev => prev + 1) above,
-          // so the current attempt count for this submission is:
+          // promptsUsed doesn't include this submission yet
           const attemptsThisSubmit = promptsUsed + 1;
 
           // penalties only for extra prompts beyond the first
@@ -101,8 +113,8 @@ export default function Application() {
           // set per-question score
           setScore(questionScore);
 
-          // accumulate total score
-          setCumulativeScore(prev => prev + questionScore);
+          // only the first win on each question counts towards the total
+          setWonScores(prev => currentQuestionId in prev ? prev : { ...prev, [currentQuestionId]: questionScore });
         }
 
         setGameHistory(prev => [...prev,
@@ -122,7 +134,6 @@ export default function Application() {
       }]);
     }
 
-    setUserInput('');
     setLoading(false);
   };
 
@@ -145,12 +156,25 @@ export default function Application() {
     }
   };
 
-  if (!currentQuestion) {
+  if (!currentQuestion || questions.length === 0) {
     return (
       <div className="min-h-screen bg-gray-100 text-black p-6">
         <div className="max-w-6xl mx-auto text-center">
           <div className="neu-card p-8 rounded-3xl">
-            <h1 className="text-4xl font-bold mb-4">Loading...</h1>
+            {loadError ? (
+              <>
+                <h1 className="text-2xl font-bold mb-2">The game couldn't load</h1>
+                <p className="text-gray-600 mb-4">Check your connection, or try again in a moment.</p>
+                <button
+                  onClick={loadGame}
+                  className="px-6 py-3 rounded-2xl bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+                >
+                  Try again
+                </button>
+              </>
+            ) : (
+              <h1 className="text-4xl font-bold mb-4">Loading...</h1>
+            )}
           </div>
         </div>
       </div>
@@ -183,7 +207,10 @@ export default function Application() {
                 <p className="text-gray-700 text-sm mb-2">
                   Your goal is to craft a prompt that makes the AI output the following target:
                 </p>
-                <p className="text-2xl font-bold text-gray-900">{currentQuestion.target}</p>
+                <p className="text-2xl font-bold text-gray-900 whitespace-pre-wrap">{currentQuestion.target}</p>
+                {/ {2,}/.test(currentQuestion.target) && (
+                  <p className="text-gray-700 text-sm mt-1">Look closely: there are two spaces between the words.</p>
+                )}
                 <p className="text-red-600 text-sm mt-2 font-medium">
                   ⚠️ Important: Your prompt must <strong>not</strong> include the word/sentence "{currentQuestion.target}" directly.
                 </p>
@@ -220,11 +247,11 @@ export default function Application() {
                           item.type === 'answer' ? (item.isCorrect ? 'Correct output!' : 'Incorrect output') :
                             item.type === 'error' ? 'Error' : ''}
                       </div>
-                      <div className="text-gray-800 mb-2">{item.content}</div>
+                      <div className="text-gray-800 mb-2 whitespace-pre-wrap">{item.content}</div>
                       {item.type === 'answer' && !item.isCorrect && item.validation && (
                         <div className="text-sm text-red-600">
-                          <p><strong>Expected:</strong> {item.validation.normalized_target}</p>
-                          <p><strong>Got:</strong> {item.validation.normalized_output}</p>
+                          <p className="whitespace-pre-wrap"><strong>Expected:</strong> {item.validation.normalized_target}</p>
+                          <p className="whitespace-pre-wrap"><strong>Got:</strong> {item.validation.normalized_output}</p>
                           {item.validation.diff && item.validation.diff.hints && (
                             <div className="mt-2">
                               <p><strong>Hints:</strong></p>
@@ -254,14 +281,15 @@ export default function Application() {
                 type="text"
                 value={userInput}
                 onChange={(e) => setUserInput(e.target.value)}
-                placeholder="Craft your prompt here..."
+                placeholder={gameWon ? "Solved! Pick another question." : "Craft your prompt here..."}
+                maxLength={500}
                 className="flex-1 p-3 rounded-2xl neu-input"
                 onKeyPress={(e) => e.key === 'Enter' && handleSubmit()}
-                disabled={loading}
+                disabled={loading || gameWon}
               />
               <button
                 onClick={handleSubmit}
-                disabled={loading || !userInput.trim()}
+                disabled={loading || gameWon || !userInput.trim()}
                 className="px-6 py-3 rounded-2xl border border-blue-600 
                   bg-blue-600 text-white 
                   transition-colors 
@@ -346,6 +374,7 @@ export default function Application() {
                 <button
                   key={question.id}
                   onClick={() => fetchCurrentQuestion(question.id)}
+                  disabled={loading}
                   className={`p-2 rounded-lg text-sm font-medium transition-colors ${question.id === currentQuestionId
                     ? 'bg-blue-600 text-white'
                     : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
@@ -360,6 +389,7 @@ export default function Application() {
             <div className="space-y-3">
               <button
                 onClick={resetGame}
+                disabled={loading}
                 className="w-full px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
               >
                 Restart Question
@@ -367,14 +397,14 @@ export default function Application() {
               <div className="flex gap-2">
                 <button
                   onClick={previousQuestion}
-                  disabled={currentQuestionId <= 1}
+                  disabled={loading || currentQuestionId <= 1}
                   className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors disabled:opacity-50"
                 >
                   Previous
                 </button>
                 <button
                   onClick={nextQuestion}
-                  disabled={currentQuestionId >= questions.length}
+                  disabled={loading || currentQuestionId >= questions.length}
                   className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors disabled:opacity-50"
                 >
                   Next

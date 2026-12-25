@@ -6,7 +6,7 @@ class ValidationConfig {
       trimTrailingNewline = true,
       caseMode = "exact",                 // "exact" | "lower"
       whitespace = "exact",               // "exact" | "trim_edges" | "collapse_internal" | "normalize_unicode_spaces"
-      punctuation = "exact",              // "exact" | "normalize_quotes" | "normalize_dashes"
+      punctuation = "exact",              // "exact" | "normalize_apostrophes" | "normalize_quotes" | "normalize_dashes"
       unicodeNorm = null,                 // null | "NFC" | "NFKC"
       allowLocaleNumberNorm = false       // optional number format relaxations (usually false)
     } = {}) {
@@ -34,6 +34,11 @@ class ValidationConfig {
     return s
       .replace(/[\u201C\u201D]/g, '"')   // " "
       .replace(/[\u2018\u2019]/g, "'");  // ' '
+  }
+  
+  // Replace curly apostrophes only, so double quotes must still match exactly
+  function normalizeApostrophes(s) {
+    return s.replace(/[\u2018\u2019]/g, "'");
   }
   
   // Normalize dashes (example: map en/em/minus to simple hyphen)
@@ -75,6 +80,10 @@ class ValidationConfig {
   
     if (cfg.whitespace === "collapse_internal") {
       s = collapseInternalSpaces(s);
+    }
+  
+    if (cfg.punctuation === "normalize_apostrophes") {
+      s = normalizeApostrophes(s);
     }
   
     if (cfg.punctuation === "normalize_quotes") {
@@ -176,7 +185,7 @@ class ValidationConfig {
       trimTrailingNewline: true,
       caseMode: "exact",
       whitespace: "exact",
-      punctuation: "exact",
+      punctuation: "normalize_apostrophes",
       unicodeNorm: null
     }),
     Advanced: new ValidationConfig({

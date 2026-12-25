@@ -21,6 +21,7 @@ const CONFUSABLES_MAP = {
     let out = stripZeroWidth(String(s));
     out = out.normalize("NFKC");
     out = mapConfusables(out);
+    out = out.replace(/[\u2018\u2019]/g, "'"); // the validator accepts either apostrophe
     return out;
   }
   

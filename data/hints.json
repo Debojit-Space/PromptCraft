@@ -93,7 +93,7 @@
         },
         {
             "id": 14,
-            "target": "ready set go",
+            "target": "ready  set  go",
             "H1": "A three-word sequence with unusual spacing.",
             "H2": "Use two spaces between each pair of words.",
             "H3": "All lowercase; no punctuation."
